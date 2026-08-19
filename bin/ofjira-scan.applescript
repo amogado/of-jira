@@ -23,10 +23,14 @@ on run argv
 				const p = t.containingProject;
 				if (!p) { return; }
 				if (!wantedProjects.includes(p.name) && !inWatchedFolder(p)) { return; }
+				const ancestry = [];
+				for (let f = p.parentFolder; f; f = f.parent instanceof Folder ? f.parent : null) {
+					ancestry.push(f.name);
+				}
 				if (t.completed && t.completionDate && t.completionDate > since) {
-					out.push({ name: t.name, status: 'done', project: p.name, note: t.note || '' });
+					out.push({ name: t.name, status: 'done', project: p.name, folders: ancestry, note: t.note || '' });
 				} else if (t.taskStatus === Task.Status.Dropped && t.dropDate && t.dropDate > since) {
-					out.push({ name: t.name, status: 'dropped', project: p.name, note: t.note || '' });
+					out.push({ name: t.name, status: 'dropped', project: p.name, folders: ancestry, note: t.note || '' });
 				}
 			});
 			return JSON.stringify(out);

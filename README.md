@@ -31,15 +31,24 @@ Everything lives in `~/.config/ofjira/config.json` (OmniFocus itself doesn't all
 ```json
 {
   "jira_base_url": "https://YOURSITE.atlassian.net",
-  "jira_pid": "10000",
-  "jira_issuetype": "10001",
+  "jira_project_key": "SUP",
+  "jira_issuetype_name": "Task",
+  "jira_email": "you@example.com",
   "browser": "Google Chrome",
   "projects": ["Client X — Support"]
 }
 ```
 
-- **`jira_base_url`** — your Jira site. With **`jira_pid`** (Jira project id) and **`jira_issuetype`** (issue type id) set, the create-issue screen opens **pre-filled** with the task name. Leave them empty and Jira's **default create page** opens instead (no prefill — that page doesn't accept URL parameters). Find the ids in Jira's project settings.
-- **`jira_url_template`** (optional, overrides everything) — any URL; `{summary}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data.
+- **`jira_base_url`** — your Jira site.
+- **`rules`** — routing: the first rule whose `of_project` (exact OmniFocus project name) or `of_folder` (anywhere in the project's folder ancestry) matches the completed task decides the Jira target, via a human-readable `jira_project_key` + `jira_issuetype_name` ("CLX", "Incident"…). The watcher resolves them into Jira's internal ids **at trigger time** via the Jira API (so renamed/recreated projects keep working; lookups are cached for offline resilience) and opens the create screen **pre-filled**: summary = task title, description = task note. Resolution requires **`jira_email`** plus an API token in the macOS Keychain:
+
+  ```zsh
+  # token from https://id.atlassian.com/manage-profile/security/api-tokens
+  security add-generic-password -a ofjira -s ofjira-token -w "YOUR_TOKEN" -U
+  ```
+
+- **No matching rule** (or no token): Jira's **default create page** opens — you pick the project and type yourself. That page can't be pre-filled via URL (Jira limitation), so the task title + note are placed in your **clipboard**: click Summary, paste, done.
+- **`jira_url_template`** (optional, overrides everything) — any URL; `{summary}`, `{note}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data.
 - **`browser`** — macOS app name (`Safari`, `Google Chrome`, `Firefox`…). Empty = default browser.
 - **`projects`** — exact names of the OmniFocus projects to watch.
 - **`folders`** — exact names of OmniFocus folders: every project inside (subfolders included) is watched, including projects created later. Tasks outside the watched projects/folders are ignored.

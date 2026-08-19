@@ -1,38 +1,32 @@
 #!/bin/zsh
 # ofjira-watch — open a Jira ticket-creation page when tasks in configured
-# OmniFocus projects are completed or dropped.
-# Run by launchd on an interval, or manually. Set OFJIRA_DRY_RUN=1 to print
-# the URLs instead of opening them.
+# OmniFocus projects/folders are completed or dropped.
+#
+# Routing rules map the task's OmniFocus project/folder to a Jira project and
+# issue type (resolved by name via the Jira API at trigger time, cached), so the
+# create screen opens PRE-FILLED: summary = task title, description = task note.
+# Without a matching rule, Jira's default create page opens (it cannot be
+# pre-filled via URL — Jira limitation) and title+note land in the clipboard.
+#
+# Run by launchd, or manually. OFJIRA_DRY_RUN=1 prints URLs instead of opening.
 set -u
 
 CONF_DIR="$HOME/.config/ofjira"
 CONF="$CONF_DIR/config.json"
 MARKER="$CONF_DIR/.last-check"
 LOG="$CONF_DIR/watch.log"
+CACHE="$CONF_DIR/.idcache.json"
 
 [[ -f "$CONF" ]] || { echo "ofjira: missing $CONF (see config.example.json)" >&2; exit 1; }
 command -v jq >/dev/null || { echo "ofjira: jq is required (brew install jq)" >&2; exit 1; }
 
 TEMPLATE=$(jq -r '.jira_url_template // empty' "$CONF")
 BASE=$(jq -r '.jira_base_url // empty' "$CONF"); BASE=${BASE%/}
-JPID=$(jq -r '.jira_pid // empty' "$CONF")
-JTYPE=$(jq -r '.jira_issuetype // empty' "$CONF")
+JEMAIL=$(jq -r '.jira_email // empty' "$CONF")
 BROWSER=$(jq -r '.browser // empty' "$CONF")
 PROJECTS=$(jq -c '.projects // []' "$CONF")
 FOLDERS=$(jq -c '.folders // []' "$CONF")
-
-# Resolve the URL template:
-# 1. explicit jira_url_template wins;
-# 2. base + pid + issuetype -> pre-filled CreateIssueDetails page;
-# 3. base alone -> Jira's default create-issue page (no prefill possible there).
-if [[ -z "$TEMPLATE" ]]; then
-  [[ -n "$BASE" ]] || { echo "ofjira: set jira_base_url or jira_url_template in $CONF" >&2; exit 1; }
-  if [[ -n "$JPID" && -n "$JTYPE" ]]; then
-    TEMPLATE="$BASE/secure/CreateIssueDetails!init.jspa?pid=$JPID&issuetype=$JTYPE&summary={summary}&description={note}"
-  else
-    TEMPLATE="$BASE/secure/CreateIssue!default.jspa"
-  fi
-fi
+[[ -n "$BASE" || -n "$TEMPLATE" ]] || { echo "ofjira: set jira_base_url or jira_url_template in $CONF" >&2; exit 1; }
 
 NOW_MS=$(( $(date +%s) * 1000 ))
 if [[ -f "$MARKER" ]]; then
@@ -44,16 +38,74 @@ fi
 RES=$(/usr/bin/osascript "$HOME/bin/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
 echo "$NOW_MS" > "$MARKER"
 
-echo "$RES" | jq -c '.[]' | while read -r item; do
-  summary=$(echo "$item" | jq -r '.name')
-  tstatus=$(echo "$item" | jq -r '.status')
-  project=$(echo "$item" | jq -r '.project')
-  note=$(echo "$item" | jq -r '.note // "" | .[0:1500]')   # keep the URL within browser limits
-  url=$TEMPLATE
-  url=${url//\{summary\}/$(jq -rn --arg s "$summary" '$s|@uri')}
-  url=${url//\{status\}/$(jq -rn --arg s "$tstatus" '$s|@uri')}
-  url=${url//\{project\}/$(jq -rn --arg s "$project" '$s|@uri')}
-  url=${url//\{note\}/$(jq -rn --arg s "$note" '$s|@uri')}
+urlenc() { jq -rn --arg s "$1" '$s|@uri'; }
+
+# resolve_ids <projectKey> <issueTypeName> -> sets R_PID / R_ITYPE, returns 1 on failure
+resolve_ids() {
+  local key=$1 tname=$2 token resp
+  R_PID=""; R_ITYPE=""
+  token=$(security find-generic-password -s ofjira-token -w 2>/dev/null) || token=""
+  if [[ -n "$token" && -n "$JEMAIL" ]]; then
+    resp=$(curl -sf --max-time 5 -u "$JEMAIL:$token" "$BASE/rest/api/2/project/$key" 2>/dev/null) || resp=""
+    if [[ -n "$resp" ]]; then
+      R_PID=$(printf '%s\n' "$resp" | jq -r '.id // empty')
+      R_ITYPE=$(printf '%s\n' "$resp" | jq -r --arg n "$tname" '.issueTypes[]? | select(.name == $n) | .id' | head -1)
+      if [[ -n "$R_PID" && -n "$R_ITYPE" ]]; then
+        local tmp; tmp=$(mktemp)
+        jq --arg k "$key/$tname" --arg p "$R_PID" --arg i "$R_ITYPE" \
+          '. + {($k): {pid: $p, itype: $i}}' "$CACHE" 2>/dev/null > "$tmp" \
+          || jq -n --arg k "$key/$tname" --arg p "$R_PID" --arg i "$R_ITYPE" \
+               '{($k): {pid: $p, itype: $i}}' > "$tmp"
+        mv "$tmp" "$CACHE"
+        return 0
+      fi
+    fi
+  fi
+  # fallback: last successful lookup for this key/type
+  if [[ -f "$CACHE" ]]; then
+    R_PID=$(jq -r --arg k "$key/$tname" '.[$k].pid // empty' "$CACHE")
+    R_ITYPE=$(jq -r --arg k "$key/$tname" '.[$k].itype // empty' "$CACHE")
+    [[ -n "$R_PID" && -n "$R_ITYPE" ]] && return 0
+  fi
+  return 1
+}
+
+printf '%s\n' "$RES" | jq -c '.[]' | while read -r item; do
+  summary=$(printf '%s\n' "$item" | jq -r '.name')
+  tstatus=$(printf '%s\n' "$item" | jq -r '.status')
+  project=$(printf '%s\n' "$item" | jq -r '.project')
+  note=$(printf '%s\n' "$item" | jq -r '.note // "" | .[0:1500]')   # keep the URL within browser limits
+
+  # First matching rule wins: of_project (exact) or of_folder (anywhere in the
+  # task's folder ancestry). A rule without of_project/of_folder matches everything.
+  rule=$(printf '%s\n' "$item" | jq -c --slurpfile conf "$CONF" '
+    . as $t | ($conf[0].rules // []) | map(select(
+      (has("of_project") or has("of_folder")) and
+      ((.of_project // "") == $t.project or ((.of_folder // "") as $f | $f != "" and ($t.folders | index($f)) != null))
+      or ((has("of_project") or has("of_folder")) | not)
+    )) | first // empty')
+
+  url=""
+  if [[ -n "$TEMPLATE" ]]; then
+    url=$TEMPLATE
+  elif [[ -n "$rule" ]]; then
+    key=$(echo "$rule" | jq -r '.jira_project_key // empty')
+    tname=$(echo "$rule" | jq -r '.jira_issuetype_name // empty')
+    if [[ -n "$key" && -n "$tname" ]] && resolve_ids "$key" "$tname"; then
+      url="$BASE/secure/CreateIssueDetails!init.jspa?pid=$R_PID&issuetype=$R_ITYPE&summary={summary}&description={note}"
+    fi
+  fi
+  if [[ -z "$url" ]]; then
+    url="$BASE/secure/CreateIssue!default.jspa"
+    # This page can't be pre-filled via URL: hand the content over via clipboard.
+    if [[ -n "$note" ]]; then printf '%s\n\n%s' "$summary" "$note" | pbcopy; else printf '%s' "$summary" | pbcopy; fi
+  fi
+
+  url=${url//\{summary\}/$(urlenc "$summary")}
+  url=${url//\{status\}/$(urlenc "$tstatus")}
+  url=${url//\{project\}/$(urlenc "$project")}
+  url=${url//\{note\}/$(urlenc "$note")}
+
   echo "$(date '+%F %T') $tstatus [$project] $summary" >> "$LOG"
   if [[ -n "${OFJIRA_DRY_RUN:-}" ]]; then
     echo "DRY-RUN open: $url"

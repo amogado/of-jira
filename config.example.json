@@ -1,12 +1,23 @@
 {
   "jira_base_url": "https://YOURSITE.atlassian.net",
-  "jira_pid": "",
-  "jira_issuetype": "",
+  "jira_email": "you@example.com",
   "browser": "Safari",
   "projects": [
     "Client X — Support"
   ],
   "folders": [
     "An OmniFocus folder — all projects inside are watched"
+  ],
+  "rules": [
+    {
+      "of_folder": "Client X",
+      "jira_project_key": "CLX",
+      "jira_issuetype_name": "Incident"
+    },
+    {
+      "of_project": "Internal tooling",
+      "jira_project_key": "TOOL",
+      "jira_issuetype_name": "Task"
+    }
   ]
 }
