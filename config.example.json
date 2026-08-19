@@ -4,7 +4,9 @@
   "jira_issuetype": "",
   "browser": "Safari",
   "projects": [
-    "Client X — Support",
-    "Another OmniFocus project name"
+    "Client X — Support"
+  ],
+  "folders": [
+    "An OmniFocus folder — all projects inside are watched"
   ]
 }

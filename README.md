@@ -41,7 +41,8 @@ Everything lives in `~/.config/ofjira/config.json` (OmniFocus itself doesn't all
 - **`jira_base_url`** — your Jira site. With **`jira_pid`** (Jira project id) and **`jira_issuetype`** (issue type id) set, the create-issue screen opens **pre-filled** with the task name. Leave them empty and Jira's **default create page** opens instead (no prefill — that page doesn't accept URL parameters). Find the ids in Jira's project settings.
 - **`jira_url_template`** (optional, overrides everything) — any URL; `{summary}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data.
 - **`browser`** — macOS app name (`Safari`, `Google Chrome`, `Firefox`…). Empty = default browser.
-- **`projects`** — exact names of the OmniFocus projects to watch. Tasks in any other project are ignored.
+- **`projects`** — exact names of the OmniFocus projects to watch.
+- **`folders`** — exact names of OmniFocus folders: every project inside (subfolders included) is watched, including projects created later. Tasks outside the watched projects/folders are ignored.
 
 Changes are picked up on the next poll, no reload needed.
 

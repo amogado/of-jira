@@ -18,7 +18,8 @@ BASE=$(jq -r '.jira_base_url // empty' "$CONF"); BASE=${BASE%/}
 JPID=$(jq -r '.jira_pid // empty' "$CONF")
 JTYPE=$(jq -r '.jira_issuetype // empty' "$CONF")
 BROWSER=$(jq -r '.browser // empty' "$CONF")
-PROJECTS=$(jq -c '.projects' "$CONF")
+PROJECTS=$(jq -c '.projects // []' "$CONF")
+FOLDERS=$(jq -c '.folders // []' "$CONF")
 
 # Resolve the URL template:
 # 1. explicit jira_url_template wins;
@@ -40,7 +41,7 @@ else
   SINCE_MS=$NOW_MS   # first run: don't replay history
 fi
 
-RES=$(/usr/bin/osascript "$HOME/bin/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS") || exit 1
+RES=$(/usr/bin/osascript "$HOME/bin/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
 echo "$NOW_MS" > "$MARKER"
 
 echo "$RES" | jq -c '.[]' | while read -r item; do
