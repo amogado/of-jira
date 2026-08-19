@@ -13,9 +13,25 @@ LOG="$CONF_DIR/watch.log"
 [[ -f "$CONF" ]] || { echo "ofjira: missing $CONF (see config.example.json)" >&2; exit 1; }
 command -v jq >/dev/null || { echo "ofjira: jq is required (brew install jq)" >&2; exit 1; }
 
-TEMPLATE=$(jq -r '.jira_url_template' "$CONF")
+TEMPLATE=$(jq -r '.jira_url_template // empty' "$CONF")
+BASE=$(jq -r '.jira_base_url // empty' "$CONF"); BASE=${BASE%/}
+JPID=$(jq -r '.jira_pid // empty' "$CONF")
+JTYPE=$(jq -r '.jira_issuetype // empty' "$CONF")
 BROWSER=$(jq -r '.browser // empty' "$CONF")
 PROJECTS=$(jq -c '.projects' "$CONF")
+
+# Resolve the URL template:
+# 1. explicit jira_url_template wins;
+# 2. base + pid + issuetype -> pre-filled CreateIssueDetails page;
+# 3. base alone -> Jira's default create-issue page (no prefill possible there).
+if [[ -z "$TEMPLATE" ]]; then
+  [[ -n "$BASE" ]] || { echo "ofjira: set jira_base_url or jira_url_template in $CONF" >&2; exit 1; }
+  if [[ -n "$JPID" && -n "$JTYPE" ]]; then
+    TEMPLATE="$BASE/secure/CreateIssueDetails!init.jspa?pid=$JPID&issuetype=$JTYPE&summary={summary}&description=OmniFocus%20task%20marked%20{status}%20in%20{project}"
+  else
+    TEMPLATE="$BASE/secure/CreateIssue!default.jspa"
+  fi
+fi
 
 NOW_MS=$(( $(date +%s) * 1000 ))
 if [[ -f "$MARKER" ]]; then

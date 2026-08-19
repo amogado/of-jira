@@ -30,13 +30,16 @@ Everything lives in `~/.config/ofjira/config.json` (OmniFocus itself doesn't all
 
 ```json
 {
-  "jira_url_template": "https://YOURSITE.atlassian.net/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=10001&summary={summary}",
+  "jira_base_url": "https://YOURSITE.atlassian.net",
+  "jira_pid": "10000",
+  "jira_issuetype": "10001",
   "browser": "Google Chrome",
   "projects": ["Client X — Support"]
 }
 ```
 
-- **`jira_url_template`** — any URL; `{summary}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data. The `CreateIssueDetails!init.jspa` endpoint pre-fills Jira's create-issue screen; find your `pid` (project id) and `issuetype` ids in Jira's project settings.
+- **`jira_base_url`** — your Jira site. With **`jira_pid`** (Jira project id) and **`jira_issuetype`** (issue type id) set, the create-issue screen opens **pre-filled** with the task name. Leave them empty and Jira's **default create page** opens instead (no prefill — that page doesn't accept URL parameters). Find the ids in Jira's project settings.
+- **`jira_url_template`** (optional, overrides everything) — any URL; `{summary}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data.
 - **`browser`** — macOS app name (`Safari`, `Google Chrome`, `Firefox`…). Empty = default browser.
 - **`projects`** — exact names of the OmniFocus projects to watch. Tasks in any other project are ignored.
 

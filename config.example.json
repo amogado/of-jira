@@ -1,5 +1,7 @@
 {
-  "jira_url_template": "https://YOURSITE.atlassian.net/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=10001&summary={summary}&description=OmniFocus%20task%20marked%20{status}%20in%20{project}",
+  "jira_base_url": "https://YOURSITE.atlassian.net",
+  "jira_pid": "",
+  "jira_issuetype": "",
   "browser": "Safari",
   "projects": [
     "Client X — Support",
