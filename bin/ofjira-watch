@@ -20,6 +20,18 @@ CACHE="$CONF_DIR/.idcache.json"
 [[ -f "$CONF" ]] || { echo "ofjira: missing $CONF (see config.example.json)" >&2; exit 1; }
 command -v jq >/dev/null || { echo "ofjira: jq is required (brew install jq)" >&2; exit 1; }
 
+# Single-instance lock: concurrent runs (launchd + manual) would each see the
+# old marker and open the same tickets twice. Stale locks expire after 60s.
+LOCK="$CONF_DIR/.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [[ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+    rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || exit 0
+  else
+    exit 0
+  fi
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
+
 TEMPLATE=$(jq -r '.jira_url_template // empty' "$CONF")
 BASE=$(jq -r '.jira_base_url // empty' "$CONF"); BASE=${BASE%/}
 JEMAIL=$(jq -r '.jira_email // empty' "$CONF")
