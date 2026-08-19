@@ -1,0 +1,62 @@
+# of-jira
+
+When you mark a task **done** or **dropped** in specific [OmniFocus](https://www.omnigroup.com/omnifocus/) projects, automatically open a **Jira ticket-creation page** in the browser of your choice — pre-filled from the task.
+
+Typical use: closing a support task on your side should always end with a ticket on the customer's Jira.
+
+## How it works
+
+OmniFocus has no plug-in hooks for "task completed" events, so of-jira uses a lightweight poller: a launchd agent runs every 30 seconds, asks OmniFocus (via Omni Automation) for tasks completed or dropped since the last check **in the projects you configured**, and opens your Jira URL template for each one.
+
+```
+OmniFocus ──(task marked done/dropped in a watched project)
+    │
+launchd (every 30s) ─▶ ofjira-watch ─▶ open -a "Your Browser" "https://…CreateIssueDetails…summary={summary}"
+```
+
+## Install
+
+```zsh
+git clone https://github.com/amogado/of-jira.git
+cd of-jira
+./install.sh
+```
+
+Requires [jq](https://jqlang.github.io/jq/) (`brew install jq`). On first run, macOS will ask permission for the watcher to control OmniFocus (Automation) — accept it.
+
+## Configuration
+
+Everything lives in `~/.config/ofjira/config.json` (OmniFocus itself doesn't allow third-party preference panes):
+
+```json
+{
+  "jira_url_template": "https://YOURSITE.atlassian.net/secure/CreateIssueDetails!init.jspa?pid=10000&issuetype=10001&summary={summary}",
+  "browser": "Google Chrome",
+  "projects": ["Client X — Support"]
+}
+```
+
+- **`jira_url_template`** — any URL; `{summary}`, `{status}` (`done`/`dropped`) and `{project}` are replaced (URL-encoded) with the task's data. The `CreateIssueDetails!init.jspa` endpoint pre-fills Jira's create-issue screen; find your `pid` (project id) and `issuetype` ids in Jira's project settings.
+- **`browser`** — macOS app name (`Safari`, `Google Chrome`, `Firefox`…). Empty = default browser.
+- **`projects`** — exact names of the OmniFocus projects to watch. Tasks in any other project are ignored.
+
+Changes are picked up on the next poll, no reload needed.
+
+## Testing / troubleshooting
+
+```zsh
+OFJIRA_DRY_RUN=1 ofjira-watch    # prints the URLs instead of opening them
+tail ~/.config/ofjira/watch.log  # history of triggered tasks
+```
+
+## Uninstall
+
+```zsh
+launchctl bootout gui/$UID/com.ofjira.watch
+rm ~/Library/LaunchAgents/com.ofjira.watch.plist ~/bin/ofjira-watch ~/bin/ofjira-scan.applescript
+rm -r ~/.config/ofjira
+```
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md) — free for personal and other noncommercial use. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution terms.

@@ -1,0 +1,46 @@
+#!/bin/zsh
+# ofjira-watch — open a Jira ticket-creation page when tasks in configured
+# OmniFocus projects are completed or dropped.
+# Run by launchd on an interval, or manually. Set OFJIRA_DRY_RUN=1 to print
+# the URLs instead of opening them.
+set -u
+
+CONF_DIR="$HOME/.config/ofjira"
+CONF="$CONF_DIR/config.json"
+MARKER="$CONF_DIR/.last-check"
+LOG="$CONF_DIR/watch.log"
+
+[[ -f "$CONF" ]] || { echo "ofjira: missing $CONF (see config.example.json)" >&2; exit 1; }
+command -v jq >/dev/null || { echo "ofjira: jq is required (brew install jq)" >&2; exit 1; }
+
+TEMPLATE=$(jq -r '.jira_url_template' "$CONF")
+BROWSER=$(jq -r '.browser // empty' "$CONF")
+PROJECTS=$(jq -c '.projects' "$CONF")
+
+NOW_MS=$(( $(date +%s) * 1000 ))
+if [[ -f "$MARKER" ]]; then
+  SINCE_MS=$(<"$MARKER")
+else
+  SINCE_MS=$NOW_MS   # first run: don't replay history
+fi
+
+RES=$(/usr/bin/osascript "$HOME/bin/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS") || exit 1
+echo "$NOW_MS" > "$MARKER"
+
+echo "$RES" | jq -c '.[]' | while read -r item; do
+  summary=$(echo "$item" | jq -r '.name')
+  tstatus=$(echo "$item" | jq -r '.status')
+  project=$(echo "$item" | jq -r '.project')
+  url=$TEMPLATE
+  url=${url//\{summary\}/$(jq -rn --arg s "$summary" '$s|@uri')}
+  url=${url//\{status\}/$(jq -rn --arg s "$tstatus" '$s|@uri')}
+  url=${url//\{project\}/$(jq -rn --arg s "$project" '$s|@uri')}
+  echo "$(date '+%F %T') $tstatus [$project] $summary" >> "$LOG"
+  if [[ -n "${OFJIRA_DRY_RUN:-}" ]]; then
+    echo "DRY-RUN open: $url"
+  elif [[ -n "$BROWSER" ]]; then
+    open -a "$BROWSER" "$url"
+  else
+    open "$url"
+  fi
+done
