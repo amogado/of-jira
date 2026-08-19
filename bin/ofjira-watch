@@ -28,7 +28,7 @@ FOLDERS=$(jq -c '.folders // []' "$CONF")
 if [[ -z "$TEMPLATE" ]]; then
   [[ -n "$BASE" ]] || { echo "ofjira: set jira_base_url or jira_url_template in $CONF" >&2; exit 1; }
   if [[ -n "$JPID" && -n "$JTYPE" ]]; then
-    TEMPLATE="$BASE/secure/CreateIssueDetails!init.jspa?pid=$JPID&issuetype=$JTYPE&summary={summary}&description=OmniFocus%20task%20marked%20{status}%20in%20{project}"
+    TEMPLATE="$BASE/secure/CreateIssueDetails!init.jspa?pid=$JPID&issuetype=$JTYPE&summary={summary}&description={note}"
   else
     TEMPLATE="$BASE/secure/CreateIssue!default.jspa"
   fi
@@ -48,10 +48,12 @@ echo "$RES" | jq -c '.[]' | while read -r item; do
   summary=$(echo "$item" | jq -r '.name')
   tstatus=$(echo "$item" | jq -r '.status')
   project=$(echo "$item" | jq -r '.project')
+  note=$(echo "$item" | jq -r '.note // "" | .[0:1500]')   # keep the URL within browser limits
   url=$TEMPLATE
   url=${url//\{summary\}/$(jq -rn --arg s "$summary" '$s|@uri')}
   url=${url//\{status\}/$(jq -rn --arg s "$tstatus" '$s|@uri')}
   url=${url//\{project\}/$(jq -rn --arg s "$project" '$s|@uri')}
+  url=${url//\{note\}/$(jq -rn --arg s "$note" '$s|@uri')}
   echo "$(date '+%F %T') $tstatus [$project] $summary" >> "$LOG"
   if [[ -n "${OFJIRA_DRY_RUN:-}" ]]; then
     echo "DRY-RUN open: $url"

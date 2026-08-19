@@ -24,9 +24,9 @@ on run argv
 				if (!p) { return; }
 				if (!wantedProjects.includes(p.name) && !inWatchedFolder(p)) { return; }
 				if (t.completed && t.completionDate && t.completionDate > since) {
-					out.push({ name: t.name, status: 'done', project: p.name });
+					out.push({ name: t.name, status: 'done', project: p.name, note: t.note || '' });
 				} else if (t.taskStatus === Task.Status.Dropped && t.dropDate && t.dropDate > since) {
-					out.push({ name: t.name, status: 'dropped', project: p.name });
+					out.push({ name: t.name, status: 'dropped', project: p.name, note: t.note || '' });
 				}
 			});
 			return JSON.stringify(out);

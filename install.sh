@@ -12,6 +12,30 @@ cp "$REPO_DIR"/bin/ofjira-watch "$REPO_DIR"/bin/ofjira-scan.applescript "$HOME/b
 chmod +x "$HOME/bin/ofjira-watch"
 [[ -f "$CONF_DIR/config.json" ]] || cp "$REPO_DIR/config.example.json" "$CONF_DIR/config.json"
 
+# Trigger on OmniFocus database changes for near-instant reaction;
+# fall back to 30s polling if the database can't be located.
+OF_DB=""
+for c in \
+  "$HOME/Library/Containers/com.omnigroup.OmniFocus4/Data/Library/Application Support/OmniFocus/OmniFocus.ofocus" \
+  "$HOME/Library/Group Containers/34YW5XSRB7.com.omnigroup.OmniFocus4/OmniFocus.ofocus" \
+  "$HOME/Library/Containers/com.omnigroup.OmniFocus3/Data/Library/Application Support/OmniFocus/OmniFocus.ofocus"
+do
+  [[ -e "$c" ]] && { OF_DB="$c"; break; }
+done
+if [[ -n "$OF_DB" ]]; then
+  TRIGGER="<key>WatchPaths</key>
+	<array>
+		<string>$OF_DB</string>
+	</array>
+	<key>ThrottleInterval</key>
+	<integer>2</integer>"
+  echo "Trigger: OmniFocus database changes (instant)."
+else
+  TRIGGER="<key>StartInterval</key>
+	<integer>30</integer>"
+  echo "OmniFocus database not found — falling back to 30s polling."
+fi
+
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -24,8 +48,7 @@ cat > "$PLIST" <<EOF
 		<string>/bin/zsh</string>
 		<string>$HOME/bin/ofjira-watch</string>
 	</array>
-	<key>StartInterval</key>
-	<integer>30</integer>
+	$TRIGGER
 	<key>EnvironmentVariables</key>
 	<dict>
 		<key>PATH</key>
@@ -42,4 +65,4 @@ launchctl bootstrap "gui/$UID" "$PLIST"
 
 echo "of-jira installed."
 echo "- Edit your settings in $CONF_DIR/config.json"
-echo "- Tasks completed/dropped in the listed projects will open your Jira page within ~30s."
+echo "- Tasks completed/dropped in the watched projects/folders will open your Jira page."
