@@ -10,6 +10,7 @@
 #
 # Run by launchd, or manually. OFJIRA_DRY_RUN=1 prints URLs instead of opening.
 set -u
+SCRIPT_DIR="${0:A:h}"
 
 CONF_DIR="$HOME/.config/ofjira"
 CONF="$CONF_DIR/config.json"
@@ -47,7 +48,7 @@ else
   SINCE_MS=$NOW_MS   # first run: don't replay history
 fi
 
-RES=$(/usr/bin/osascript "$HOME/bin/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
+RES=$(/usr/bin/osascript "$SCRIPT_DIR/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
 echo "$NOW_MS" > "$MARKER"
 
 urlenc() { jq -rn --arg s "$1" '$s|@uri'; }
@@ -58,7 +59,7 @@ resolve_ids() {
   R_PID=""; R_ITYPE=""
   token=$(security find-generic-password -s ofjira-token -w 2>/dev/null) || token=""
   if [[ -n "$token" && -n "$JEMAIL" ]]; then
-    resp=$(curl -sf --max-time 5 -u "$JEMAIL:$token" "$BASE/rest/api/2/project/$key" 2>/dev/null) || resp=""
+    resp=$(curl -sf --max-time 5 -u "${JEMAIL}:${token}" "$BASE/rest/api/2/project/$key" 2>/dev/null) || resp=""
     if [[ -n "$resp" ]]; then
       R_PID=$(printf '%s\n' "$resp" | jq -r '.id // empty')
       R_ITYPE=$(printf '%s\n' "$resp" | jq -r --arg n "$tname" '.issueTypes[]? | select(.name == $n) | .id' | head -1)

@@ -16,6 +16,15 @@ launchd (every 30s) ─▶ ofjira-watch ─▶ open -a "Your Browser" "https://�
 
 ## Install
 
+### Homebrew (recommended)
+
+```zsh
+brew install amogado/tap/of-jira
+ofjira-setup     # creates the config and installs the OmniFocus watcher
+```
+
+### Manual
+
 ```zsh
 git clone https://github.com/amogado/of-jira.git
 cd of-jira
