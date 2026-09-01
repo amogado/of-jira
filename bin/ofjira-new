@@ -1,0 +1,41 @@
+#!/bin/zsh
+# ofjira-new — open a blank Jira ticket-creation page in your browser.
+#
+#   ofjira-new                    open the default create screen
+#   ofjira-new --browser Safari   override the browser for this run
+#   ofjira-new --print            print the URL instead of opening it
+#
+# Site and browser come from ~/.config/ofjira/config.json (jira_base_url,
+# browser). Jira's default create page cannot be pre-filled via URL, which is
+# exactly what we want here: a blank ticket, project picked in the UI.
+set -eu
+
+CONF="$HOME/.config/ofjira/config.json"
+BROWSER=""
+PRINT=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --browser) BROWSER="${2:?--browser needs an application name}"; shift 2 ;;
+    --print) PRINT="1"; shift ;;
+    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) print -u2 "ofjira-new: unknown arg '$1'"; exit 2 ;;
+  esac
+done
+
+[[ -f "$CONF" ]] || { print -u2 "ofjira-new: missing $CONF — run ofjira-setup first."; exit 1 }
+command -v jq >/dev/null || { print -u2 "ofjira-new: jq is required (brew install jq)"; exit 1 }
+
+BASE=$(jq -r '.jira_base_url // empty' "$CONF"); BASE=${BASE%/}
+[[ -n "$BASE" ]] || { print -u2 "ofjira-new: set jira_base_url in $CONF"; exit 1 }
+[[ -n "$BROWSER" ]] || BROWSER=$(jq -r '.browser // empty' "$CONF")
+[[ -n "$BROWSER" ]] || BROWSER="Google Chrome"
+
+URL="$BASE/secure/CreateIssue!default.jspa"
+
+if [[ -n "$PRINT" ]]; then
+  print "$URL"
+  exit 0
+fi
+
+open -a "$BROWSER" "$URL"

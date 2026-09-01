@@ -8,8 +8,8 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 CONF_DIR="$HOME/.config/ofjira"
 
 mkdir -p "$HOME/bin" "$CONF_DIR" "$HOME/Library/LaunchAgents"
-cp "$REPO_DIR"/bin/ofjira-watch "$REPO_DIR"/bin/ofjira-scan.applescript "$HOME/bin/"
-chmod +x "$HOME/bin/ofjira-watch"
+cp "$REPO_DIR"/bin/ofjira-watch "$REPO_DIR"/bin/ofjira-scan.applescript "$REPO_DIR"/bin/ofjira-new "$REPO_DIR"/bin/ofjira-hotkey-setup "$HOME/bin/"
+chmod +x "$HOME/bin/ofjira-watch" "$HOME/bin/ofjira-new" "$HOME/bin/ofjira-hotkey-setup"
 [[ -f "$CONF_DIR/config.json" ]] || cp "$REPO_DIR/config.example.json" "$CONF_DIR/config.json"
 
 # Trigger on OmniFocus database changes for near-instant reaction;

@@ -1,0 +1,59 @@
+#!/bin/zsh
+# ofjira-hotkey-setup — idempotently add a Hammerspoon hotkey that opens a blank
+# Jira ticket-creation page in your browser (ofjira-new), from any app.
+#
+#   ofjira-hotkey-setup             bind ⌃⌥⌘J (add the block if missing)
+#   ofjira-hotkey-setup --key K     use ⌃⌥⌘K instead of J
+#   ofjira-hotkey-setup --force     rewrite the managed block (re-apply the key)
+#
+# Safe to re-run: the block is delimited by markers and only added when absent.
+set -eu
+
+HS_DIR="$HOME/.hammerspoon"
+INIT="$HS_DIR/init.lua"
+BEGIN="-- >>> of-jira (managed) >>>"
+END="-- <<< of-jira <<<"
+
+KEY="J"
+FORCE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --key) KEY="${2:?--key needs a letter}"; shift 2 ;;
+    --force) FORCE="1"; shift ;;
+    *) print -u2 "ofjira-hotkey-setup: unknown arg '$1'"; exit 2 ;;
+  esac
+done
+
+mkdir -p "$HS_DIR"
+touch "$INIT"
+
+block() {
+  cat <<EOF
+$BEGIN
+-- ⌃⌥⌘$KEY : open a blank Jira ticket-creation page in your browser (ofjira-new)
+hs.hotkey.bind({ "ctrl", "alt", "cmd" }, "$KEY", function()
+  hs.task.new("/bin/zsh", function(exitCode, stdOut, stdErr)
+    if exitCode ~= 0 then
+      hs.notify.new({ title = "of-jira", informativeText = stdErr ~= "" and stdErr or stdOut }):send()
+    end
+  end, { "-lc", "ofjira-new" }):start()
+end)
+$END
+EOF
+}
+
+if grep -qF -- "$BEGIN" "$INIT"; then
+  if [[ -n "$FORCE" ]]; then
+    awk -v b="$BEGIN" -v e="$END" '
+      $0==b {skip=1} skip && $0==e {skip=0; next} !skip' "$INIT" > "$INIT.tmp"
+    mv "$INIT.tmp" "$INIT"
+    printf '\n%s\n' "$(block)" >> "$INIT"
+    print "of-jira: managed block rewritten in $INIT (⌃⌥⌘$KEY)."
+  else
+    print "of-jira: block already present in $INIT — nothing to do (use --force to re-key)."
+  fi
+  exit 0
+fi
+
+printf '\n%s\n' "$(block)" >> "$INIT"
+print "of-jira: added hotkey block to $INIT (⌃⌥⌘$KEY). Reload Hammerspoon."

@@ -64,6 +64,30 @@ Everything lives in `~/.config/ofjira/config.json` (OmniFocus itself doesn't all
 
 Changes are picked up on the next poll, no reload needed.
 
+## Blank ticket on a hotkey
+
+Sometimes you just need a **new empty ticket**, with no OmniFocus task behind it.
+`ofjira-new` opens Jira's default create screen in the browser from your config
+(`browser`, e.g. `Google Chrome`):
+
+```zsh
+ofjira-new                    # open the blank create page
+ofjira-new --browser Safari   # override the browser for this run
+ofjira-new --print            # print the URL instead of opening it
+```
+
+Bind it to a system-wide shortcut with [Hammerspoon](https://www.hammerspoon.org)
+(`brew install --cask hammerspoon`). `ofjira-hotkey-setup` adds a marker-delimited
+managed block to `~/.hammerspoon/init.lua` — idempotent, safe to re-run:
+
+```zsh
+ofjira-hotkey-setup            # ⌃⌥⌘J from any app
+ofjira-hotkey-setup --key K    # pick another letter
+ofjira-hotkey-setup --force    # rewrite the block (re-apply the key)
+```
+
+Reload Hammerspoon afterwards. The hotkey is optional — `ofjira-new` works on its own.
+
 ## Testing / troubleshooting
 
 ```zsh
@@ -75,7 +99,7 @@ tail ~/.config/ofjira/watch.log  # history of triggered tasks
 
 ```zsh
 launchctl bootout gui/$UID/com.ofjira.watch
-rm ~/Library/LaunchAgents/com.ofjira.watch.plist ~/bin/ofjira-watch ~/bin/ofjira-scan.applescript
+rm ~/Library/LaunchAgents/com.ofjira.watch.plist ~/bin/ofjira-watch ~/bin/ofjira-scan.applescript ~/bin/ofjira-new
 rm -r ~/.config/ofjira
 ```
 
