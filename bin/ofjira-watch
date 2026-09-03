@@ -1,8 +1,8 @@
 #!/bin/zsh
 # ofjira-watch — open a Jira ticket-creation page when tasks in configured
-# OmniFocus projects/folders are completed or dropped.
+# personalfocus projects/folders are completed or dropped.
 #
-# Routing rules map the task's OmniFocus project/folder to a Jira project and
+# Routing rules map the task's personalfocus project/folder to a Jira project and
 # issue type (resolved by name via the Jira API at trigger time, cached), so the
 # create screen opens PRE-FILLED: summary = task title, description = task note.
 # Without a matching rule, Jira's default create page opens (it cannot be
@@ -48,7 +48,7 @@ else
   SINCE_MS=$NOW_MS   # first run: don't replay history
 fi
 
-RES=$(/usr/bin/osascript "$SCRIPT_DIR/ofjira-scan.applescript" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
+RES=$("$SCRIPT_DIR/ofjira-scan" "$SINCE_MS" "$PROJECTS" "$FOLDERS") || exit 1
 echo "$NOW_MS" > "$MARKER"
 
 urlenc() { jq -rn --arg s "$1" '$s|@uri'; }

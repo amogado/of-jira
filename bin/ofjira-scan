@@ -1,0 +1,39 @@
+#!/bin/zsh
+# ofjira-scan — tasks completed or dropped since a moment, from personalfocus.
+#
+# Same contract as the OmniFocus AppleScript it replaces: takes SINCE (epoch ms),
+# a JSON array of project names and one of folder names, prints a JSON array of
+# { name, status, project, folders, note }.
+#
+# personalfocus has no application to talk to: `pf export` prints the store, and
+# jq does the rest. Nothing needs to be running.
+set -u
+SINCE_MS="${1:-0}"
+PROJECTS="${2:-[]}"
+FOLDERS="${3:-[]}"
+
+command -v pf >/dev/null || { echo "ofjira: pf introuvable (brew install amogado/tap/personalfocus)" >&2; exit 1; }
+command -v jq >/dev/null || { echo "ofjira: jq est requis" >&2; exit 1; }
+
+pf export 2>/dev/null | jq -c \
+  --argjson since "$SINCE_MS" \
+  --argjson projects "$PROJECTS" \
+  --argjson folders "$FOLDERS" '
+  # "Global › Clients › BivwAk! › Normal Run" → the folders, innermost first,
+  # the project being the last segment.
+  def ancestry: (.where // "") | split(" › ") | if length > 1 then .[:-1] | reverse else [] end;
+  def stamp: if . == null then 0
+             else (sub("\\.[0-9]+";"") | sub("Z$";"Z")
+                   | (try (. | fromdateiso8601) catch (. + "Z" | try fromdateiso8601 catch 0))) * 1000
+             end;
+  [ .[]
+    | select(.kind == "task")
+    | select(.project != null)
+    | select((.project as $p | $projects | index($p)) != null
+             or (ancestry as $a | $folders | any(. as $f | $a | index($f) != null)))
+    | if (.completed != null and (.completed | stamp) > $since) then
+        { name: .name, status: "done", project: .project, folders: ancestry, note: (.note // "") }
+      elif (.dropped != null and (.dropped | stamp) > $since) then
+        { name: .name, status: "dropped", project: .project, folders: ancestry, note: (.note // "") }
+      else empty end
+  ]'
